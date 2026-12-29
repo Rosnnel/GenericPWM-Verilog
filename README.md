@@ -1,44 +1,44 @@
-**Generic PWM Generator (Verilog)**
+# Generic PWM generator in Verilog
 
-**Author:** Rosnnel Moncada 
+When several PWM signals are used to control different loads, each output may require a different duty cycle even though all the loads operate at the same switching frequency. For this purpose, the [Generic_PWM module](Submodules/Generic_PWM.v) generates a common count enable and compares the count of each channel with its corresponding duty cycle.
 
-**Licence:** [CERN Open Hardware Licence Version S (CERN-OHL-S)](LICENSE)
+The following diagram shows how the clock frequency and the required resolution determine the time available for each increment of the counter. As the number of bits increases, more increments are required to complete a period. Consequently, the maximum frequency that can be generated for a given system clock decreases.
 
----
-The GenericPWM module was designed as a reusable, fully customizable, and parameterized RTL block capable of generating stable PWM signals with precise duty cycle control.
-Its flexibility allows seamless adaptation to a wide range of digital control and modulation applications.
+<img width="919" height="807" alt="Generation of the common enable and comparison of the duty cycle for each PWM output" src="https://github.com/user-attachments/assets/c767ccd7-a4b6-4371-ae7c-d503981f1eab" />
 
-The top module is capable to generate **NPWM** modules, each one generating a in phase signal. It also allows to use external selectors called **FreqSel** for quick frequency changes, in this case allowing to 
-choose between the **PWMFreq**, two times the **PWMFreq** and  two constant values of 1KHz and 5KHz. The module also allows to choose a **Resolution** value that controls how many bits are going to be used to control the DutyCycle
-it is needed to note that the higher the resolution used, the lower PWM frequency signal that can be controlled (It is possible to increase the output max PWM frequency by increasing the **system clock**). 
-The DutyCycle inputs as long as the PWMOut outputs are packaged into unified input and output buses using the indexed part-select operator, meaning that for 5 PWM with 8bit resolution there will be an DC input 
-of 40bits, and there will be an output bus of 5 bits for each PWM Output signal.
+## Selection of the frequency and duty cycle
 
-The architecture is divided into three main submodules (one of them was described directly in the TOP module): 
+For a resolution of eight bits, the counter goes through 256 values. If the duty cycle is set to 20, the output remains high while the count goes from 0 to 19. The resulting duty cycle is 20/256. Since the comparison is strict, the largest eight-bit value produces 255/256. The input is compared directly with the counter, so a change to the input during a period can affect that same period.
 
--Flag Generator: Produces a synchronization flag each time the internal counter reaches the end of a PWM period. This flag defines the timing reference for duty cycle updates and frequency control.
+The [flag generator](Submodules/FlagGenerator.v) selects the frequency according to `FreqSel`.
 
--Counter: counts each time the flag is generated, the max count is determined by the resolution.
+| FreqSel | Frequency used to calculate the divisor |
+|---|---|
+| 00 | PWMFreq |
+| 01 | 2 × PWMFreq |
+| 10 | 1 kHz |
+| 11 | 5 kHz |
 
--Comparator: recreates the PWM signal comparing the actual Count value with the desired duty cycle value.
+For the [testbench](Submodules/GenericPWM_TB.v), the system clock is 100 MHz, the resolution is eight bits and the frequency selector is 11. Integer division gives 78. Since the divider counts from zero through 78, each increment takes 79 clock cycles. Therefore, a complete period takes 256 × 79 × 10 ns, or **202.24 µs**, corresponding to approximately **4.945 kHz**.
 
-Next is shown the proposed diagram of the module with the different descriptions of each parameter mentioned: 
+## Description of the hardware
 
-<img width="919" height="807" alt="PWM Module" src="https://github.com/user-attachments/assets/c767ccd7-a4b6-4371-ae7c-d503981f1eab" />
+The first RTL view corresponds to a single four-bit output. Increasing `NPWM` to five and `Resolution` to eight generates five counters and comparators. The five duty cycles are grouped in a 40-bit bus. Channel zero uses the least significant eight bits of `DC_bus`.
 
-The resulting RTL will depend on the different configuration of the parameters, next will be shown some RTL produced based on example parameters.
+<img width="1461" height="363" alt="Single channel with a four-bit counter" src="https://github.com/user-attachments/assets/23ebfd81-ed62-498d-ae4a-c240f8019d3c" />
+<img width="1156" height="714" alt="Five PWM channels with eight-bit resolution" src="https://github.com/user-attachments/assets/1925641d-e1b0-4750-b28c-52a931619c58" />
 
-The first RTL to be generated is the case with 1 NPWM and 4-bit resolution:
-<img width="1461" height="363" alt="image" src="https://github.com/user-attachments/assets/23ebfd81-ed62-498d-ae4a-c240f8019d3c" />
+## Simulation
 
-The next RTL will be the case of 5PWM with 8-bit resolution:
-<img width="1156" height="714" alt="image" src="https://github.com/user-attachments/assets/1925641d-e1b0-4750-b28c-52a931619c58" />
+The following command checks that the design and its testbench elaborate with Icarus Verilog.
 
-There is a TestBench file included in the project that test the case when there is 5PWM and 8bit resolution, it used teh FreqSel to set the 5KHz PWM example. It sets different PWM duty cycles to be observed in the simulation waveform file. 
-The simulation is shown bellow:
-<img width="1150" height="395" alt="image" src="https://github.com/user-attachments/assets/2815b291-e143-42b9-9675-c58bc57c155e" />
+```sh
+iverilog -g2012 -tnull -s GenericPWM_TB Submodules/*.v
+```
 
-from the tesbench it is possible to see that the generated period of the PWM is 202.24us, meaning that we have a theoretical output frequency of 4.95KHz!!!.
+To observe two complete periods in a waveform simulator, run the testbench for 420 µs. All counters use the same enable. The falling edges occur at different counts because each comparator receives its own duty cycle.
+
+<img width="1150" height="395" alt="Simulated PWM outputs for five duty cycles" src="https://github.com/user-attachments/assets/2815b291-e143-42b9-9675-c58bc57c155e" />
 
 ## Hardware licence
 
