@@ -39,3 +39,9 @@ The simulation is shown bellow:
 <img width="1150" height="395" alt="image" src="https://github.com/user-attachments/assets/2815b291-e143-42b9-9675-c58bc57c155e" />
 
 from the tesbench it is possible to see that the generated period of the PWM is 202.24us, meaning that we have a theoretical output frequency of 4.95KHz!!!.
+
+## Hardware licence
+
+Copyright © 2025 Rosnnel Moncada. This design is available under the [CERN Open Hardware Licence v2 — Strongly Reciprocal](LICENSE). The complete standard text matches the SPDX identifier in the HDL sources. Preserve the notices and follow the licence when distributing source or products.
+
+The [earlier licence text](https://github.com/Rosnnel/GenericPWM-Verilog/blob/530f167c1100832d2245bac9f00d0b8fc155c348/LICENSE) remains in the project history. This clarification does not withdraw existing permissions. Separate terms on other projects do not change this repository’s licence.
