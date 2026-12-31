@@ -1,16 +1,22 @@
 # Generic PWM generator in Verilog
 
-When several PWM signals are used to control different loads, each output may require a different duty cycle even though all the loads operate at the same switching frequency. For this purpose, the [Generic_PWM module](Submodules/Generic_PWM.v) generates a common count enable and compares the count of each channel with its corresponding duty cycle.
+The brightness of an LED can be varied by changing the length of time the LED remains on during each repetition of a pulse. For instance, if the period is 1 ms and the LED is turned on for 250 µs, it conducts for one fourth of the period. Extending the pulse to 500 µs doubles the time the LED remains on without changing the frequency at which the pulses are generated.
 
-The following diagram shows how the clock frequency and the required resolution determine the time available for each increment of the counter. As the number of bits increases, more increments are required to complete a period. Consequently, the maximum frequency that can be generated for a given system clock decreases.
+The ratio of the time a signal remains high to its period is called the **duty cycle**. In the example, the duty cycle changes from 25% to 50%. This way of controlling the duration of a pulse is known as pulse width modulation (PWM).
+
+To generate the pulse with a digital circuit, the period can be divided into a number of equal time intervals. A counter identifies the current interval and a comparator determines whether the output should remain high. The number of intervals available in a period determines how finely the pulse width can be adjusted.
+
+When several outputs are required, each one may have a different duty cycle while operating at the same frequency. In the [Verilog description of the generator](Submodules/Generic_PWM.v), a common enable signal determines when the counters advance. As shown in the following diagram, the comparison is performed separately for each output, allowing the pulses to start together and end at different instants.
 
 <img width="919" height="807" alt="Generation of the common enable and comparison of the duty cycle for each PWM output" src="https://github.com/user-attachments/assets/c767ccd7-a4b6-4371-ae7c-d503981f1eab" />
 
 ## Selection of the frequency and duty cycle
 
-For a resolution of eight bits, the counter goes through 256 values. If the duty cycle is set to 20, the output remains high while the count goes from 0 to 19. The resulting duty cycle is 20/256. Since the comparison is strict, the largest eight-bit value produces 255/256. The input is compared directly with the counter, so a change to the input during a period can affect that same period.
+With an eight-bit counter, each period is divided into 256 intervals. To obtain the two duty cycles considered in the LED example, the comparison values would be 64 and 128. For a comparison value of 20, as used in one of the channels of the testbench, the output remains high for counts 0 through 19. The duty cycle in this case is 20/256.
 
-The [flag generator](Submodules/FlagGenerator.v) selects the frequency according to `FreqSel`.
+For an output to remain high, the comparison value must be greater than the count. Consequently, the largest eight-bit value produces a duty cycle of 255/256. The input is compared directly with the counter, so a change to the input during a period can affect that same period.
+
+For a given clock frequency, increasing the number of intervals reduces the maximum frequency that can be obtained at the output. The [flag generator](Submodules/FlagGenerator.v) determines the number of system clock cycles between successive increments of the counters. The target frequency used in this calculation is selected by `FreqSel` as indicated in the table.
 
 | FreqSel | Frequency used to calculate the divisor |
 |---|---|
@@ -19,7 +25,7 @@ The [flag generator](Submodules/FlagGenerator.v) selects the frequency according
 | 10 | 1 kHz |
 | 11 | 5 kHz |
 
-For the [testbench](Submodules/GenericPWM_TB.v), the system clock is 100 MHz, the resolution is eight bits and the frequency selector is 11. Integer division gives 78. Since the divider counts from zero through 78, each increment takes 79 clock cycles. Therefore, a complete period takes 256 × 79 × 10 ns, or **202.24 µs**, corresponding to approximately **4.945 kHz**.
+For the [testbench](Submodules/GenericPWM_TB.v), the system clock is 100 MHz, the resolution is eight bits and the frequency selector is 11. Dividing 100 MHz by the product of 5 kHz and 256 gives 78.125. The integer divisor used in the circuit is 78. Since the divider counts from zero through 78, each increment takes 79 clock cycles. Therefore, a complete period takes 256 × 79 × 10 ns, or **202.24 µs**, corresponding to approximately **4.945 kHz**.
 
 ## Description of the hardware
 
